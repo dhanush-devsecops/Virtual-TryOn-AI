@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>AI Virtual Try-On Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  :root {
+    --bg-dark: #0b0f19;
+    --card-bg: rgba(22, 29, 49, 0.7);
+    --border-color: rgba(255, 255, 255, 0.08);
+    --text-main: #f3f4f6;
+    --text-muted: #9ca3af;
+    --accent: #6366f1;
+    --accent-glow: rgba(99, 102, 241, 0.15);
+    --success: #10b981;
+  }
+
+  * { box-sizing: border-box; transition: all 0.2s ease-in-out; }
+  
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg-dark);
+    color: var(--text-main);
+    margin: 0;
+    padding: 32px 24px;
+    min-height: 100vh;
+  }
+
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  header {
+    margin-bottom: 32px;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 24px;
+  }
+
+  h1 { 
+    font-size: 28px; 
+    font-weight: 700; 
+    margin: 0 0 6px 0; 
+    background: linear-gradient(45deg, #fff, #9ca3af);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  
+  .subtitle { color: var(--text-muted); font-size: 14px; }
+
+  /* Navigation Tabs */
+  .tabs { display: flex; gap: 12px; margin-bottom: 24px; }
+  .tab-btn {
+    padding: 10px 20px; 
+    border: 1px solid var(--border-color); 
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-muted);
+    border-radius: 10px; 
+    cursor: pointer; 
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .tab-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+  .tab-btn.active { 
+    background: var(--accent); 
+    color: #fff; 
+    border-color: var(--accent);
+    box-shadow: 0 4px 12px var(--accent-glow);
+  }
+
+  .panel { display: none; }
+  .panel.active { display: grid; grid-template-columns: 1fr; gap: 24px; }
+  
+  @media (min-width: 992px) {
+    .panel.active { grid-template-columns: 1.2fr 1fr; alignment-items: start; }
+    .sticky-side { position: sticky; top: 24px; }
+  }
+
+  /* Structural Glassmorphic Cards */
+  .card {
+    background: var(--card-bg); 
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-radius: 16px; 
+    padding: 24px;
+    margin-bottom: 20px; 
+    border: 1px solid var(--border-color);
+  }
+  .card h3 { margin-top: 0; font-size: 16px; font-weight: 600; color: #fff; margin-bottom: 16px; }
+
+  /* Modern Upload Controls */
+  .upload-row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .upload-box {
+    border: 2px dashed rgba(255, 255, 255, 0.15); 
+    border-radius: 12px; 
+    padding: 24px 16px;
+    flex: 1;
+    min-width: 200px;
+    text-align: center; 
+    cursor: pointer; 
+    background: rgba(0, 0, 0, 0.2);
+  }
+  .upload-box:hover { border-color: var(--accent); background: rgba(99, 102, 241, 0.04); }
+  .upload-box img { max-width: 100%; max-height: 160px; border-radius: 8px; margin-top: 12px; border: 1px solid var(--border-color); }
+  .upload-box input { display: none; }
+  
+  /* Grid Catalogue Styling */
+  .catalogue-grid {
+    display: grid; 
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 12px;
+    max-height: 380px;
+    overflow-y: auto;
+    padding-right: 6px;
+  }
+  /* Custom scrollbar for inventory list */
+  .catalogue-grid::-webkit-scrollbar { width: 6px; }
+  .catalogue-grid::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+  .item-card {
+    background: rgba(0,0,0,0.15);
+    border: 1px solid var(--border-color); 
+    border-radius: 12px; 
+    padding: 12px; 
+    cursor: pointer;
+    text-align: center;
+  }
+  .item-card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.3); }
+  .item-card.selected { 
+    border-color: var(--accent); 
+    background: rgba(99, 102, 241, 0.08); 
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .item-card img { width: 100%; height: 110px; object-fit: contain; border-radius: 8px; }
+  .item-card .name { font-size: 13px; font-weight: 500; margin-top: 8px; color: #fff; }
+  .item-card .type-tag {
+    font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; margin-top: 2px;
+  }
+
+  /* Action Buttons */
+  button.primary {
+    background: var(--accent); 
+    color: #fff; 
+    border: none; 
+    padding: 14px 32px;
+    border-radius: 10px; 
+    font-size: 15px; 
+    font-weight: 600;
+    cursor: pointer; 
+    width: 100%;
+    box-shadow: 0 4px 14px var(--accent-glow);
+  }
+  button.primary:hover:not(:disabled) { background: #4f46e5; transform: translateY(-1px); }
+  button.primary:disabled { background: #374151; color: #9ca3af; cursor: not-allowed; box-shadow: none; }
+
+  /* Smooth Engine Processing Loaders */
+  .loading {
+    display: none; align-items: center; gap: 12px; margin-top: 16px; 
+    padding: 14px; background: rgba(255,255,255,0.03); border-radius: 10px; border: 1px solid var(--border-color);
+    font-size: 14px; color: var(--text-muted);
+  }
+  .loading.active { display: flex; }
+  .spinner {
+    width: 20px; height: 20px; border: 2.5px solid rgba(255,255,255,0.1); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Output Rendering Panel Placement */
+  .result h3 { font-size: 16px; font-weight: 600; margin-top: 0; color: #fff; }
+  .result-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media(min-width: 576px) { .result-grid { grid-template-columns: 1fr 1fr; } }
+  .result-grid h4 { font-size: 13px; font-weight: 500; color: var(--text-muted); margin: 0 0 10px 0; }
+  .result img, .result video { width: 100%; border-radius: 12px; border: 1px solid var(--border-color); background: #000; }
+  
+  /* Diagnostics/System Metadata Elements */
+  .error-box {
+    background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); color: #fca5a5; padding: 14px;
+    border-radius: 10px; margin-top: 16px; font-size: 13px; white-space: pre-wrap;
+  }
+  .hint { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .video-source-tag {
+    display: inline-block; font-size: 11px; background: rgba(16, 185, 129, 0.15); padding: 3px 8px;
+    border-radius: 6px; margin-top: 8px; color: var(--success); font-weight: 500; border: 1px solid rgba(16, 185, 129, 0.2);
+  }
+  details.prompt-box { margin-top: 16px; font-size: 12px; color: var(--text-muted); }
+  details.prompt-box summary { cursor: pointer; padding: 4px 0; outline: none; }
+  details.prompt-box summary:hover { color: #fff; }
+  details.prompt-box pre { white-space: pre-wrap; background: rgba(0,0,0,0.3); padding: 12px; border-radius: 10px; border: 1px solid var(--border-color); color: #cbd5e1; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>AI Virtual Try-On Studio</h1>
+    <div class="subtitle">Experience high-fidelity generative asset mapping powered by machine vision interfaces.</div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="jewellery">💍 Fine Jewellery</button>
+    <button class="tab-btn" data-tab="clothing">👗 Apparel Design</button>
+  </div>
+
+  <div class="panel active" id="panel-jewellery">
+    <div class="controls-side">
+      <div class="card">
+        <h3>1. Upload Source Assets</h3>
+        <div class="upload-row">
+          <label class="upload-box" id="faceBox">
+            <div>📷 Portrait Capture</div>
+            <div class="hint">Required for neckwear &amp; earrings</div>
+            <input type="file" id="facePhoto" accept="image/*" />
+            <img id="facePreview" style="display:none" />
+          </label>
+          <label class="upload-box" id="handBox">
+            <div>🖐️ Macro Hand Capture</div>
+            <div class="hint">Required for bands &amp; bracelets</div>
+            <input type="file" id="handPhoto" accept="image/*" />
+            <img id="handPreview" style="display:none" />
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>2. Select Studio Inventory</h3>
+        <div class="catalogue-grid" id="jewelleryGrid"></div>
+      </div>
+
+      <button class="primary" id="tryOnJewelleryBtn">✨ Initialize Render Pipeline</button>
+      
+      <div class="loading" id="jewelleryLoading">
+        <div class="spinner"></div>
+        <span>Running diffusion models... Processing runtime tracks near 30-90s.</span>
+      </div>
+      <div id="jewelleryError"></div>
+    </div>
+    
+    <div class="sticky-side">
+      <div class="card result-card" style="min-height: 200px;">
+        <div class="result" id="jewelleryResult">
+          <div style="text-align: center; padding: 40px 0; color: var(--text-muted); font-size: 14px;">
+            Awaiting model processing inputs to compile pipeline visual output components...
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-clothing">
+    <div class="controls-side">
+      <div class="card">
+        <h3>1. Upload Structural Baseline</h3>
+        <div class="upload-row">
+          <label class="upload-box" id="bodyBox">
+            <div>🧍 Full-Body Silhouette</div>
+            <div class="hint">Ensure background is clean and silhouette is distinct</div>
+            <input type="file" id="bodyPhoto" accept="image/*" />
+            <img id="bodyPreview" style="display:none" />
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>2. Select Apparel Line</h3>
+        <div class="catalogue-grid" id="clothingGrid"></div>
+      </div>
+
+      <button class="primary" id="tryOnClothingBtn">✨ Initialize Render Pipeline</button>
+      
+      <div class="loading" id="clothingLoading">
+        <div class="spinner"></div>
+        <span>Running diffusion models... Processing runtime tracks near 30-90s.</span>
+      </div>
+      <div id="clothingError"></div>
+    </div>
+
+    <div class="sticky-side">
+      <div class="card result-card" style="min-height: 200px;">
+        <div class="result" id="clothingResult">
+          <div style="text-align: center; padding: 40px 0; color: var(--text-muted); font-size: 14px;">
+            Awaiting model processing inputs to compile pipeline visual output components...
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
